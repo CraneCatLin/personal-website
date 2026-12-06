@@ -1,1 +1,1 @@
-![Assimp_data](./Assimp_data.png)  
+![Assimp_data](../attachments/Assimp_data.png)  

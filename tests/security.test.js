@@ -16,13 +16,13 @@ function createApp(t, options = {}) {
     const window = dom.window;
     const context = dom.getInternalVMContext();
     const calls = [];
-    const files = ['测试/正常.md', '测试/另文.md', '测试/图片.png', '测试/视频.mp4', '测试/附件.txt', '日志/2026-10-26.md'];
+    const files = ['测试/正常.md', '测试/另文.md', '测试/图片.png', '测试/视频.mp4', '测试/附件.txt', '日志/2026-10-26.md', ...(options.files || [])];
     window.fetch = async (url, request = {}) => {
         calls.push({ url, method: request.method || 'GET' });
         if (url === '/public-files.json') return { ok: true, json: async () => ({ files }) };
         if (url.startsWith('https://pv-counter.')) return { ok: true, json: async () => ({ count: 12 }) };
         if (options.failContent) throw new Error('<img src=x onerror="globalThis.auditMarker=1">');
-        return { ok: true, text: async () => '# 正常笔记\n\n内容' };
+        return { ok: true, text: async () => options.markdown ?? '# 正常笔记\n\n内容' };
     };
     for (const file of ['highlight.min.js', 'markdown-it.min.js', 'katex.min.js', 'texmath.js', 'purify.min.js']) {
         vm.runInContext(read('frontend/libs/js/' + file), context, { filename: file });
@@ -84,12 +84,33 @@ test('notes and log loading errors render as text; repeated view rendering sends
     assert.equal(calls.filter(call => call.method === 'POST').length, 1);
 });
 
-test('log Markdown keeps Obsidian embeds and math without event attributes', t => {
-    const { window, document } = createApp(t);
-    window.renderLogMarkdown('# 日志\n\n![[图片.png|80]]\n\n$x+y$\n\n<img src=x onerror=alert(1)>', '日志/2026-10-26.md', null, null);
+test('log resolves published Obsidian attachments and keeps Markdown images, math and code', async t => {
+    const { window, document, calls } = createApp(t, {
+        files: ['Pasted image.jpg', '封面.png', '日志/封面.png', '资源/照片/远景.jpg', '资源/同名.png', '测试/同名.png'],
+        markdown: [
+            '# 日志', '![[Pasted image.jpg | 300]]', '![[封面.png|80x60]]', '![[照片/远景.jpg]]',
+            '![[同名.png]]', '![普通图片](sibling.png)', '![外链](https://example.org/chart.png)',
+            '`![[Pasted image.jpg]]`', '$x+y$', '<img src=x onerror=alert(1)>'
+        ].join('\n\n')
+    });
+    await window.LogModule.loadLogFile('日志/2026-10-26.md');
+    const getImage = alt => document.querySelector(`#viewer img[alt="${alt}"]`);
+    const logDirectory = '/public/' + encodeURIComponent('日志') + '/';
+    const rootImage = getImage('Pasted image.jpg');
+    assert.equal(rootImage.getAttribute('src'), '/public/Pasted%20image.jpg');
+    assert.equal(rootImage.getAttribute('width'), '300');
+    const nearbyImage = getImage('封面.png');
+    assert.equal(nearbyImage.getAttribute('src'), logDirectory + encodeURIComponent('封面.png'));
+    assert.equal(nearbyImage.getAttribute('width'), '80');
+    assert.equal(nearbyImage.getAttribute('height'), '60');
+    assert.equal(getImage('远景.jpg').getAttribute('src'), '/public/' + ['资源', '照片', '远景.jpg'].map(encodeURIComponent).join('/'));
+    assert.equal(getImage('同名.png').src, `https://cranecat.cn${logDirectory}${encodeURIComponent('同名.png')}`);
+    assert.equal(getImage('普通图片').src, `https://cranecat.cn${logDirectory}sibling.png`);
+    assert.equal(getImage('外链').src, 'https://example.org/chart.png');
+    assert.equal(document.querySelector('#viewer code').textContent, '![[Pasted image.jpg]]');
     assert.ok(document.querySelector('#viewer .katex'));
-    assert.ok(document.querySelector('#viewer img[width="80"]'));
     assert.equal(document.querySelector('#viewer [onerror]'), null);
+    assert.equal(calls.filter(call => call.url === '/public-files.json').length, 1);
 });
 
 test('publish stage, tree and search exclude private Vault data and block newly pasted keys', t => {

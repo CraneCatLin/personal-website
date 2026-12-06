@@ -39,12 +39,12 @@
 
         // 背景图片映射（与 style.css 一致）
         BG_MAP: {
-            'homepage': '/images/home-bg.jpg',
-            'note-page': '/images/note-bg.png',
-            'friends-page': '/images/home-bg.jpg',
-            'log-page': '/images/note-bg.png',
+            'homepage': '/public/attachments/home-bg.jpg',
+            'note-page': '/public/attachments/note-bg.png',
+            'friends-page': '/public/attachments/home-bg.jpg',
+            'log-page': '/public/attachments/note-bg.png',
         },
-        DEFAULT_BG: '/images/home-bg.jpg',
+        DEFAULT_BG: '/public/attachments/home-bg.jpg',
     };
 
     // ============================================================

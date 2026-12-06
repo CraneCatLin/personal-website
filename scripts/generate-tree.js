@@ -24,7 +24,7 @@ const IGNORED_NAMES = new Set(['.DS_Store', '.gitkeep', '.git', '.hg', '.svn', '
 const EXCLUDED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.svg', '.webp', '.bmp'];
 
 // 需要忽略的特定路径（相对于项目根目录）
-const IGNORED_PATHS = new Set(['/images', '/日志']);
+const IGNORED_PATHS = new Set(['/images', '/attachments', '/日志']);
 
 function shouldIncludeFile(filename) {
     const extension = path.extname(filename).toLowerCase();

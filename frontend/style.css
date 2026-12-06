@@ -93,7 +93,7 @@ body::before {
     position: fixed;
     inset: 0;
     z-index: -1;
-    background-image: url('/images/home-bg.jpg');
+    background-image: url('/public/attachments/home-bg.jpg');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -108,19 +108,19 @@ body.homepage::before {
 
 /* 笔记页背景 */
 body.note-page::before {
-    background-image: url('/images/note-bg.png');
+    background-image: url('/public/attachments/note-bg.png');
     opacity: 0.30;
 }
 
 /* 友链页背景 — 与首页共用 home-bg.jpg */
 body.friends-page::before {
-    background-image: url('/images/home-bg.jpg');
+    background-image: url('/public/attachments/home-bg.jpg');
     opacity: 0.35;
 }
 
 /* 日志页背景 */
 body.log-page::before {
-    background-image: url('/images/note-bg.png');
+    background-image: url('/public/attachments/note-bg.png');
     opacity: 0.28;
 }
 
@@ -1585,15 +1585,15 @@ body.hide-sidebar .main-content {
 
     /* ---- Mobile background images ---- */
     body.homepage::before {
-        background-image: url('/images/home-bg-mobile.jpg');
+        background-image: url('/public/attachments/home-bg-mobile.jpg');
     }
 
     body.note-page::before {
-        background-image: url('/images/note-bg-mobile.png');
+        background-image: url('/public/attachments/note-bg-mobile.png');
     }
 
     body.friends-page::before {
-        background-image: url('/images/home-bg-mobile.jpg');
+        background-image: url('/public/attachments/home-bg-mobile.jpg');
     }
 }
 

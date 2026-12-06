@@ -216,20 +216,12 @@ function renderMarkdown(markdownText, filePath) {
 
         document.title = `${fileNameWithoutExt} - 笔记系统`;
 
-        const contentWithHeader = `<h1 class="note-title">${escapeHtml(fileNameWithoutExt)}</h1>\n<div class="note-content">${finalHtml}</div>`;
-
-        finalHtml = contentWithHeader.replace(/<img\s+src="([^"]+)"([^>]*)>/gi, function (match, src, rest) {
-            if (src && !src.startsWith('http://') && !src.startsWith('https://') && !src.startsWith('/')) {
-                const dir = filePath.substring(0, filePath.lastIndexOf('/') + 1);
-                const newSrc = '/public/' + dir + src;
-                return `<img src="${newSrc}"${rest}>`;
-            }
-            return match;
-        });
+        finalHtml = `<h1 class="note-title">${escapeHtml(fileNameWithoutExt)}</h1>\n<div class="note-content">${finalHtml}</div>`;
 
         function processImageSizes(html) {
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = html;
+            resolveNoteMediaPaths(tempDiv, filePath);
             const imgs = tempDiv.querySelectorAll('img');
             imgs.forEach(img => {
                 let alt = img.getAttribute('alt') || '';

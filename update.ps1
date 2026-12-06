@@ -32,6 +32,7 @@ try {
     Invoke-CheckedCommand python @('scripts/gatherToAligned.py') 'logs/gatherToAligned.log'
     Invoke-CheckedCommand python @('scripts/add_line_breaks.py') 'logs/add_line_breaks.log'
     Invoke-CheckedCommand python @('scripts/vendor-assets.py') 'logs/vendor-assets.log'
+    Invoke-CheckedCommand $node @('scripts/image-attachments.js') 'logs/image-attachments.log'
     Invoke-CheckedCommand $node @('scripts/generate-tree.js') 'logs/generate-tree.log'
     Invoke-CheckedCommand $node @('scripts/generate-search-index.js') 'logs/generate-search-index.log'
     Invoke-CheckedCommand $node @('scripts/prepare-publish.js') 'logs/prepare-publish.log'
@@ -50,6 +51,12 @@ try {
     $syncArguments = @('sync', './dist/site/', $OSS_BUCKET_URL, '--update', '--delete')
     foreach ($pattern in $excludes) { $syncArguments += @('--exclude', $pattern) }
     Invoke-CheckedCommand ossutil $syncArguments
+    # Windows 可能按注册表关联将 GIF 上传为非标准 MIME 类型。
+    $publicFiles = Get-Content -LiteralPath './dist/site/public-files.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($gif in $publicFiles.files | Where-Object { $_ -like '*.gif' }) {
+        $objectUrl = $OSS_BUCKET_URL.TrimEnd('/') + '/public/' + $gif
+        Invoke-CheckedCommand ossutil @('set-props', $objectUrl, '--content-type', 'image/gif', '--metadata-directive', 'update', '--force')
+    }
     foreach ($entry in @('index.html', '404.html', 'tree.json', 'tree-log.json', 'search-index.json', 'public-files.json')) {
         $objectUrl = $OSS_BUCKET_URL.TrimEnd('/') + '/' + $entry
         Invoke-CheckedCommand ossutil @('set-props', $objectUrl, '--cache-control', 'no-cache', '--metadata-directive', 'update', '--force')

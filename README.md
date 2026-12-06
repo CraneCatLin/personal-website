@@ -40,7 +40,7 @@
 1. 将笔记文件放入 `frontend/public/` 目录
 2. 运行 `node scripts/generate-tree.js` 生成目录结构
 3. 直接打开 `frontend/index.html` 即可浏览
-4. Obsidian 发布插件仍调用根目录 update.ps1；Vault 保持在 frontend/public。新机器先执行 powershell -File scripts/setup-tools.ps1，安装项目专用安全 Node。
+4. Obsidian 发布插件仍调用根目录 update.ps1，Vault 位于 frontend/public。新机器先运行 `powershell -File scripts/setup-tools.ps1`，随后运行 `npm ci --ignore-scripts` 安装构建依赖。
 ### 线上部署
 配置oss地址，创建根目录脚本config.ps1并输入"$OSS_BUCKET_URL = "oss://your-bucket-name""
 运行 [update.ps1] 脚本：
@@ -122,6 +122,15 @@
 
 
 # 更新日志
+@2026-12-06
+统一归档站点图片
+  - 发布前将站点自有图片归档到 frontend/public/attachments，修正笔记、日志和前端里的图片路径
+  - 旧图片地址由发布产物兼容，同名不同内容的图片分开保存，无法唯一定位的引用在发布前报出
+
+@2026-12-06
+修复日志中 Obsidian 图片嵌入的路径解析
+  - 根据公开文件清单定位日志同目录、仓库根目录或其他目录中可唯一定位的附件，支持文件名中的空格
+
 @2026-11-18
 新增 CG Map 网页入口
   - 在桌面顶栏和手机侧边菜单添加 CG Map 链接，直达知识地图的登录入口

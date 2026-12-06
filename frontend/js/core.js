@@ -78,9 +78,7 @@ function normalizePublicPath(value) {
 }
 
 let publishedFilesPromise = null;
-async function getPublishedFileUrl(filePath) {
-    const safePath = normalizePublicPath(filePath);
-    if (!safePath) throw new Error('文件路径无效');
+function getPublishedFiles() {
     if (!publishedFilesPromise) {
         publishedFilesPromise = fetchWithTimeout('/public-files.json', { cache: 'no-store' })
             .then(response => {
@@ -93,7 +91,13 @@ async function getPublishedFileUrl(filePath) {
             })
             .catch(error => { publishedFilesPromise = null; throw error; });
     }
-    if (!(await publishedFilesPromise).has(safePath)) throw new Error('文件不存在或未公开发布');
+    return publishedFilesPromise;
+}
+
+async function getPublishedFileUrl(filePath) {
+    const safePath = normalizePublicPath(filePath);
+    if (!safePath) throw new Error('文件路径无效');
+    if (!(await getPublishedFiles()).has(safePath)) throw new Error('文件不存在或未公开发布');
     return '/public/' + safePath.split('/').map(encodeURIComponent).join('/');
 }
 
@@ -103,6 +107,32 @@ function sanitizeNoteHtml(html) {
         FORBID_TAGS: ['style', 'iframe', 'object', 'embed', 'base', 'form', 'input', 'button', 'textarea', 'select', 'meta', 'link'],
         FORBID_ATTR: ['srcdoc']
     });
+}
+
+function resolveNoteMediaPaths(container, filePath) {
+    const base = new URL('/public/' + filePath.split('/').map(encodeURIComponent).join('/'), window.location.origin);
+    function relativeUrl(value) {
+        if (!value || /^(?:[/#?]|[a-z][a-z0-9+.-]*:)/i.test(value)) return value;
+        const url = new URL(value, base);
+        return url.pathname + url.search + url.hash;
+    }
+
+    for (const image of container.querySelectorAll('img[src]')) {
+        image.setAttribute('src', relativeUrl(image.getAttribute('src')));
+    }
+    for (const image of container.querySelectorAll('img[srcset], picture source[srcset]')) {
+        const sources = image.getAttribute('srcset');
+        if (!sources.includes('data:')) {
+            image.setAttribute('srcset', sources.replace(/(?:^|,)\s*([^\s,]+)/g,
+                (match, url) => match.replace(url, () => relativeUrl(url))));
+        }
+    }
+    for (const link of container.querySelectorAll('a[href]')) {
+        const href = link.getAttribute('href');
+        if (/\.(?:apng|avif|bmp|gif|ico|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(href)) {
+            link.setAttribute('href', relativeUrl(href));
+        }
+    }
 }
 
 function processMathFormulas(text) {

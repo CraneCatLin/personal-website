@@ -221,14 +221,20 @@ function buildLogPageUI(year, month) {
 async function loadLogFile(filePath) {
     showContentSkeleton();
     let fullPath;
+    let publishedFiles;
     try {
         if (!filePath.toLowerCase().endsWith('.md')) throw new Error('日志必须是 Markdown 文件');
         fullPath = await getPublishedFileUrl(filePath);
+        // 发布期间，旧页面可能仍从浏览器缓存加载上一版 core.js。
+        if (typeof getPublishedFiles === 'function') publishedFiles = await getPublishedFiles();
     } catch (error) {
         renderContentError('无法打开日志', error.message);
         return;
     }
-    fetch(fullPath, {
+    document.body.classList.remove('homepage', 'note-page');
+    document.body.classList.add('hide-sidebar');
+    setBackgroundForPage('log');
+    return fetch(fullPath, {
         headers: {
             'Cache-Control': 'no-cache, no-store, must-revalidate',
             'Pragma': 'no-cache',
@@ -246,18 +252,31 @@ async function loadLogFile(filePath) {
             const idx = logFilesAll.findIndex(f => f.path === filePath);
             const prevFile = (idx >= 0 && idx < logFilesAll.length - 1) ? logFilesAll[idx + 1] : null;
             const nextFile = (idx > 0 && idx < logFilesAll.length) ? logFilesAll[idx - 1] : null;
-            renderLogMarkdown(markdown, filePath, prevFile, nextFile);
+            renderLogMarkdown(markdown, filePath, prevFile, nextFile, publishedFiles);
         })
         .catch(error => {
             renderContentError('加载日志失败', `无法加载 ${filePath} (${error.message})`);
         });
-    document.body.classList.remove('homepage', 'note-page');
-    document.body.classList.add('hide-sidebar');
-    setBackgroundForPage('log');
+}
+
+function findLogAttachment(imagePath, logDirectory, publishedFiles) {
+    const nearbyPath = logDirectory + imagePath;
+    if (publishedFiles.has(nearbyPath)) return nearbyPath;
+    if (publishedFiles.has(imagePath)) return imagePath;
+
+    // Obsidian 可以只写文件名或能唯一定位附件的末尾路径。
+    const suffix = '/' + imagePath;
+    let match;
+    for (const path of publishedFiles) {
+        if (!path.endsWith(suffix)) continue;
+        if (match) return undefined;
+        match = path;
+    }
+    return match;
 }
 
 // 渲染日志 Markdown（带头部返回按钮 + 上一篇/下一篇导航，无 TOC）
-function renderLogMarkdown(markdownText, filePath, prevFile, nextFile) {
+function renderLogMarkdown(markdownText, filePath, prevFile, nextFile, publishedFiles = new Set()) {
     if (!window.markdownit) {
         viewer.innerHTML = `<div class="markdown-body error"><h2>渲染失败</h2><p>markdown-it 未加载</p></div>`;
         return;
@@ -272,6 +291,34 @@ function renderLogMarkdown(markdownText, filePath, prevFile, nextFile) {
             linkify: true,
             typographer: true,
             quotes: '""\'\''
+        });
+
+        const logDirectory = filePath.slice(0, filePath.lastIndexOf('/') + 1);
+        md.inline.ruler.before('image', 'obsidian_image', (state, silent) => {
+            if (!state.src.startsWith('![[', state.pos)) return false;
+            const match = /^!\[\[([^\]\r\n]+)\]\]/.exec(state.src.slice(state.pos, state.posMax));
+            if (!match) return false;
+
+            const [target, ...sizeParts] = match[1].split('|');
+            const imagePath = target.trim();
+            if (!imagePath) return false;
+
+            const attachment = findLogAttachment(imagePath, logDirectory, publishedFiles);
+            const url = attachment ? '/public/' + attachment.split('/').map(encodeURIComponent).join('/') : imagePath;
+            const src = md.normalizeLink(url);
+            if (!md.validateLink(src)) return false;
+
+            if (!silent) {
+                const alt = imagePath.split('/').pop() || imagePath;
+                const size = sizeParts.join('|').trim();
+                const label = new state.Token('text', '', 0);
+                label.content = size ? `${alt}|${size}` : alt;
+                const token = state.push('image', 'img', 0);
+                token.attrs = [['src', src], ['alt', '']];
+                token.children = [label];
+            }
+            state.pos += match[0].length;
+            return true;
         });
 
         let pluginEnabled = false;
@@ -297,18 +344,6 @@ function renderLogMarkdown(markdownText, filePath, prevFile, nextFile) {
 
         const fileNameWithoutExt = filePath.split('/').pop().replace(/\.[^/.]+$/, "");
 
-        // 兼容 Obsidian 图片嵌入语法：![[image.png]] 或 ![[image.png|300x200]]
-        markdownText = markdownText.replace(/!\[\[([^\]\r\n]+)\]\]/g, function (match, embed) {
-            const parts = embed.split('|');
-            const imagePath = parts.shift().trim();
-            if (!imagePath) return match;
-
-            const size = parts.join('|').trim();
-            const alt = imagePath.split('/').pop() || imagePath;
-            const altWithSize = size ? `${alt}|${size}` : alt;
-            return `![${altWithSize}](${imagePath})`;
-        });
-
         let finalHtml;
         if (!pluginEnabled && window.katex) {
             finalHtml = md.render(processMathFormulas(markdownText));
@@ -318,19 +353,10 @@ function renderLogMarkdown(markdownText, filePath, prevFile, nextFile) {
 
         document.title = `${fileNameWithoutExt} - 日志`;
 
-        // 处理图片路径
-        finalHtml = finalHtml.replace(/<img\s+src="([^"]+)"([^>]*)>/gi, function (match, src, rest) {
-            if (src && !src.startsWith('http://') && !src.startsWith('https://') && !src.startsWith('/')) {
-                const dir = filePath.substring(0, filePath.lastIndexOf('/') + 1);
-                const newSrc = '/public/' + dir + src;
-                return `<img src="${newSrc}"${rest}>`;
-            }
-            return match;
-        });
-
         // 复用笔记中的图片尺寸约定：![alt|宽度x高度](path)
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = sanitizeNoteHtml(finalHtml);
+        if (typeof resolveNoteMediaPaths === 'function') resolveNoteMediaPaths(tempDiv, filePath);
         tempDiv.querySelectorAll('img').forEach(img => {
             const alt = img.getAttribute('alt') || '';
             if (!alt.includes('|')) return;
